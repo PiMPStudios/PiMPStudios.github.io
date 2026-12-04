@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<!--
+  Japanese Pagoda Garden — standalone interactive 3D experience.
+  Open directly in a modern browser (file://). No server required.
+  three.js (r170, MIT) bundled inline; garden.glb embedded as base64.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Japanese Pagoda Garden</title>
+<style>
+  :root{
+    --fg:#f2ede4; --muted:#b9b2a6; --glass:rgba(16,18,22,.55);
+    --glass-br:rgba(255,255,255,.14); --accent:#d8a35a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#0b0e12;
+    font-family:Georgia,'Times New Roman',serif;color:var(--fg)}
+  #app{position:fixed;inset:0}
+  #app canvas{display:block}
+  #title{position:fixed;top:22px;left:26px;z-index:5;pointer-events:none;
+    text-shadow:0 1px 8px rgba(0,0,0,.55);opacity:0;transition:opacity 1.2s ease .2s}
+  #title h1{font-size:21px;font-weight:400;letter-spacing:.14em}
+  #title p{font-size:11.5px;letter-spacing:.22em;color:var(--muted);
+    text-transform:uppercase;margin-top:5px}
+  body.ready #title{opacity:1}
+  #bar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);
+    z-index:6;display:flex;gap:8px;padding:7px;border-radius:14px;
+    background:var(--glass);border:1px solid var(--glass-br);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    opacity:0;transition:opacity .9s ease .5s}
+  body.ready #bar{opacity:1}
+  #bar button{font-family:inherit;font-size:12px;letter-spacing:.08em;
+    color:var(--fg);background:transparent;border:1px solid transparent;
+    border-radius:9px;padding:7px 13px;cursor:pointer;white-space:nowrap;
+    transition:background .18s,border-color .18s}
+  #bar button:hover{background:rgba(255,255,255,.10)}
+  #bar button.on{background:rgba(216,163,90,.22);border-color:rgba(216,163,90,.55);
+    color:#f4d9ae}
+  #hint{position:fixed;left:26px;bottom:22px;z-index:5;font-size:11px;
+    letter-spacing:.06em;color:var(--muted);text-shadow:0 1px 6px rgba(0,0,0,.6);
+    opacity:0;transition:opacity 1s;pointer-events:none;max-width:46vw;line-height:1.7}
+  body.ready #hint{opacity:.9}
+  body.ready #hint.fade{opacity:0}
+  #load{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;
+    background:radial-gradient(120% 90% at 50% 40%,#1a2129 0%,#0b0e12 70%);
+    transition:opacity .8s ease}
+  #load.done{opacity:0;pointer-events:none}
+  #load h1{font-size:24px;font-weight:400;letter-spacing:.2em}
+  #load p{font-size:11px;letter-spacing:.26em;color:var(--muted);text-transform:uppercase}
+  #track{width:min(320px,60vw);height:2px;background:rgba(255,255,255,.12);
+    border-radius:2px;overflow:hidden}
+  #fill{width:0%;height:100%;background:var(--accent);transition:width .3s ease}
+  #err{position:fixed;inset:0;z-index:30;display:none;align-items:center;
+    justify-content:center;background:#0b0e12;color:#e8b4b4;font-size:13px;
+    padding:40px;text-align:center;line-height:1.8}
+  @media (max-width:640px){
+    #bar{gap:4px;padding:5px} #bar button{padding:6px 9px;font-size:11px}
+    #hint{display:none} #title h1{font-size:17px}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="title">
+  <h1>JAPANESE PAGODA GARDEN</h1>
+  <p>procedural &middot; five-story tower &middot; koi pond</p>
+</div>
+
+<div id="hint">
+  drag &mdash; orbit &nbsp;&middot;&nbsp; wheel &mdash; zoom &nbsp;&middot;&nbsp; right-drag &mdash; pan<br>
+  R reset &nbsp;&middot;&nbsp; N day/night &nbsp;&middot;&nbsp; F fullscreen &nbsp;&middot;&nbsp; Walk below
+</div>
+
+<div id="bar">
+  <button id="bReset" title="Reset camera (R)">Reset view</button>
+  <button id="bWalk"  title="First-person walk">Walk</button>
+  <button id="bNight" title="Day / night (N)">Night</button>
+  <button id="bFull"  title="Fullscreen (F)">Fullscreen</button>
+</div>
+
+<div id="load">
+  <h1>JAPANESE PAGODA GARDEN</h1>
+  <p>planting the garden</p>
+  <div id="track"><div id="fill"></div></div>
+</div>
+<div id="err"></div>
+
+<script>/*__THREE_BUNDLE__*/</script>
+<script>
+(function(){
+'use strict';
+var GLB_B64 = "/*__GLB_B64__*/";
+
+/* ------------------------------------------------------------------ *
+ *  layout constants — Blender space (x, y, z) = Z-up.
+ *  three.js space is (x, z, -y); convert with BT().
+ * ------------------------------------------------------------------ */
+var POND = {cx:19.0, cy:-15.0, rx:9.5, ry:7.0, waterZ:-0.35};
+var ISLAND = {cx:17.5, cy:-14.5, r:2.6};
+var LANTERNS = [[3.2,-26.0],[5.6,-19.0],[4.0,-11.0],[18.0,-13.6],
+                [1.8,-8.2],[-16.8,0.2],[27.2,-6.5]];
+var CHERRIES = [[-13.0,-21.0,1.05],[24.5,0.5,0.95],[-24.5,-5.5,1.10],
+                [9.5,12.5,0.90],[-5.5,18.5,1.00],[30.5,-20.5,0.85],
+                [12.5,-3.5,0.80]];
+var TERRAIN_LIM = 78;
+
+function BT(bx, by, bz){ return new THREE.Vector3(bx, bz || 0, -by); }
+
+function pondRadius(th){
+  var rx=POND.rx, ry=POND.ry, c=Math.cos(th), s=Math.sin(th);
+  var rell = 1.0/Math.sqrt((c/rx)*(c/rx)+(s/ry)*(s/ry));
+  return rell*(1.0+0.10*Math.sin(3*th+0.7)+0.06*Math.sin(5*th+2.1)
+                   +0.04*Math.sin(7*th+4.0));
+}
+
+/* ------------------------------------------------------------------ *
+ *  renderer / scene / camera
+ * ------------------------------------------------------------------ */
+var container = document.getElementById('app');
+var renderer;
+try{
+  renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+}catch(e){ fail('WebGL could not be initialised on this device.'); return; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 1.25;
+container.appendChild(renderer.domElement);
+
+var scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0xd9dee0, 0.0028);
+
+var camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 900);
+var HOME_POS = BT(33, -50, 15.5);
+var HOME_TGT = BT(3.5, -9, 7.0);
+camera.position.copy(HOME_POS);
+
+var controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.copy(HOME_TGT);
+controls.enableDamping = true;
+controls.dampingFactor = 0.065;
+controls.maxPolarAngle = Math.PI*0.495;
+controls.minDistance = 3.5;
+controls.maxDistance = 220;
+controls.update();
+
+/* ------------------------------------------------------------------ *
+ *  sky dome, stars, sun/moon sprite, lights
+ * ------------------------------------------------------------------ */
+function gradientCanvas(stops){
+  var cv = document.createElement('canvas'); cv.width=4; cv.height=256;
+  var g = cv.getContext('2d'), gr = g.createLinearGradient(0,0,0,256);
+  stops.forEach(function(s){ gr.addColorStop(s[0], s[1]); });
+  g.fillStyle=gr; g.fillRect(0,0,4,256);
+  return cv;
+}
+var skyTex = new THREE.CanvasTexture(gradientCanvas([
+  [0.0,'#5f9cc8'],[0.45,'#a8c4d8'],[0.72,'#dcd6c4'],[1.0,'#e6d9be']]));
+skyTex.colorSpace = THREE.SRGBColorSpace;
+var dome = new THREE.Mesh(
+  new THREE.SphereGeometry(430, 32, 16),
+  new THREE.MeshBasicMaterial({map:skyTex, side:THREE.BackSide, fog:false,
+                               depthWrite:false}));
+scene.add(dome);
+
+var starGeo = new THREE.BufferGeometry();
+(function(){
+  var n=650, pos=new Float32Array(n*3);
+  for(var i=0;i<n;i++){
+    var u=Math.random()*Math.PI*2, v=Math.acos(Math.random()*0.95);
+    var r=400;
+    pos[i*3]=r*Math.sin(v)*Math.cos(u);
+    pos[i*3+1]=r*Math.cos(v)*0.9+20;
+    pos[i*3+2]=r*Math.sin(v)*Math.sin(u);
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+})();
+var stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  color:0xf4f6ff, size:1.6, sizeAttenuation:false, transparent:true,
+  opacity:0, fog:false, depthWrite:false}));
+scene.add(stars);
+
+function glowCanvas(inner, outer){
+  var cv=document.createElement('canvas'); cv.width=cv.height=128;
+  var g=cv.getContext('2d');
+  var gr=g.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,inner); gr.addColorStop(0.25,outer);
+  gr.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=gr; g.fillRect(0,0,128,128);
+  return cv;
+}
+var sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+  map:new THREE.CanvasTexture(glowCanvas('rgba(255,244,214,0.85)','rgba(255,196,110,0.45)')),
+  color:0xffffff, transparent:true, fog:false, depthWrite:false,
+  blending:THREE.AdditiveBlending}));
+sunSprite.scale.setScalar(60);
+scene.add(sunSprite);
+
+var hemi = new THREE.HemisphereLight(0xbdd2e4, 0x59684a, 0.55);
+scene.add(hemi);
+var SUN_DIR = BT(-0.799, -0.539, 0.267).normalize();
+var sun = new THREE.DirectionalLight(0xffd9a4, 3.0);
+sun.position.copy(SUN_DIR).multiplyScalar(120);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-70; sun.shadow.camera.right=70;
+sun.shadow.camera.top=70;  sun.shadow.camera.bottom=-70;
+sun.shadow.camera.near=10; sun.shadow.camera.far=300;
+sun.shadow.bias=-0.0006; sun.shadow.normalBias=0.06;
+scene.add(sun); scene.add(sun.target);
+
+var lanternLights = LANTERNS.map(function(p){
+  var L = new THREE.PointLight(0xffb066, 0.0, 16, 2);
+  L.position.copy(BT(p[0], p[1], 1.35));
+  scene.add(L); return L;
+});
+
+/* ------------------------------------------------------------------ *
+ *  day / night environment blending
+ * ------------------------------------------------------------------ */
+var ENV = {
+  day:{ sunCol:new THREE.Color(0xffe2b8), sunInt:7.0, hemiInt:1.30,
+        hemiSky:new THREE.Color(0xbdd2e4), hemiGnd:new THREE.Color(0x59684a),
+        fogCol:new THREE.Color(0xd9dee0), fogDen:0.0028, expo:1.35,
+        domeTint:new THREE.Color(0xffffff), stars:0.0, lantern:0.0,
+        paper:0.30, sunSprCol:new THREE.Color(0xffffff), sunSprScale:60 },
+  night:{ sunCol:new THREE.Color(0x9db8d8), sunInt:0.90, hemiInt:0.42,
+        hemiSky:new THREE.Color(0x2c3c58), hemiGnd:new THREE.Color(0x141a16),
+        fogCol:new THREE.Color(0x0a1220), fogDen:0.0042, expo:1.25,
+        domeTint:new THREE.Color(0x2a3a55), stars:0.95, lantern:4.5,
+        paper:3.6, sunSprCol:new THREE.Color(0xbdd0e8), sunSprScale:34 }
+};
+var nightT = 0, nightTarget = 0;
+var paperMat = null;
+function applyEnv(t){
+  var d=ENV.day, n=ENV.night;
+  sun.color.copy(d.sunCol).lerp(n.sunCol, t);
+  sun.intensity = d.sunInt+(n.sunInt-d.sunInt)*t;
+  hemi.intensity = d.hemiInt+(n.hemiInt-d.hemiInt)*t;
+  hemi.color.copy(d.hemiSky).lerp(n.hemiSky, t);
+  hemi.groundColor.copy(d.hemiGnd).lerp(n.hemiGnd, t);
+  scene.fog.color.copy(d.fogCol).lerp(n.fogCol, t);
+  scene.fog.density = d.fogDen+(n.fogDen-d.fogDen)*t;
+  renderer.toneMappingExposure = d.expo+(n.expo-d.expo)*t;
+  dome.material.color.copy(d.domeTint).lerp(n.domeTint, t);
+  stars.material.opacity = d.stars+(n.stars-d.stars)*t;
+  var li = d.lantern+(n.lantern-d.lantern)*t;
+  for(var i=0;i<lanternLights.length;i++) lanternLights[i].intensity = li;
+  if(paperMat) paperMat.emissiveIntensity = d.paper+(n.paper-d.paper)*t;
+  sunSprite.material.color.copy(d.sunSprCol).lerp(n.sunSprCol, t);
+  sunSprite.scale.setScalar(d.sunSprScale+(n.sunSprScale-d.sunSprScale)*t);
+  sunSprite.position.copy(SUN_DIR).multiplyScalar(380);
+}
+applyEnv(0);
+
+/* ------------------------------------------------------------------ *
+ *  procedural ripple / streak / petal textures
+ * ------------------------------------------------------------------ */
+function rippleNormalTexture(){
+  var S=256, cv=document.createElement('canvas'); cv.width=cv.height=S;
+  var g=cv.getContext('2d'), img=g.createImageData(S,S);
+  function h(x,y){
+    return Math.sin(x*0.24+Math.sin(y*0.13)*1.7)*0.5
+         + Math.sin(y*0.31+Math.sin(x*0.17)*1.3)*0.5
+         + Math.sin((x+y)*0.11)*0.35;
+  }
+  for(var y=0;y<S;y++)for(var x=0;x<S;x++){
+    var dx=(h(x+1,y)-h(x-1,y))*0.5, dy=(h(x,y+1)-h(x,y-1))*0.5;
+    var inv=1/Math.sqrt(dx*dx+dy*dy+1);
+    var i=(y*S+x)*4;
+    img.data[i]=(-dx*inv*0.5+0.5)*255;
+    img.data[i+1]=(-dy*inv*0.5+0.5)*255;
+    img.data[i+2]=(inv*0.5+0.5)*255;
+    img.data[i+3]=255;
+  }
+  g.putImageData(img,0,0);
+  var t=new THREE.CanvasTexture(cv);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  return t;
+}
+function streakTexture(){
+  var W=128,H=256, cv=document.createElement('canvas'); cv.width=W;cv.height=H;
+  var g=cv.getContext('2d');
+  g.fillStyle='#7d97a3'; g.fillRect(0,0,W,H);
+  for(var i=0;i<260;i++){
+    var x=Math.random()*W, w=1+Math.random()*3, y=Math.random()*H;
+    var len=20+Math.random()*90;
+    var a=0.10+Math.random()*0.5;
+    g.strokeStyle=(Math.random()<0.5?'rgba(240,248,252,':'rgba(120,150,165,')
+                  +a.toFixed(2)+')';
+    g.lineWidth=w;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+(Math.random()-0.5)*4, y+len); g.stroke();
+  }
+  var t=new THREE.CanvasTexture(cv);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+function petalTexture(){
+  var S=64, cv=document.createElement('canvas'); cv.width=cv.height=S;
+  var g=cv.getContext('2d');
+  var gr=g.createRadialGradient(32,26,4,32,32,30);
+  gr.addColorStop(0,'rgba(255,236,240,1)');
+  gr.addColorStop(0.6,'rgba(247,183,199,1)');
+  gr.addColorStop(1,'rgba(238,150,172,0)');
+  g.fillStyle=gr;
+  g.beginPath(); g.ellipse(32,32,26,20,0,0,Math.PI*2); g.fill();
+  g.globalCompositeOperation='destination-out';
+  g.beginPath(); g.ellipse(32,52,10,10,0,0,Math.PI*2); g.fill();
+  var t=new THREE.CanvasTexture(cv);
+  t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+
+/* ------------------------------------------------------------------ *
+ *  animated actors: water, waterfall, koi, petals
+ * ------------------------------------------------------------------ */
+var water=null, waterBase=null, waterfall=null, waterfallTex=null;
+var koi=[], petals=null, petalState=[];
+var raycaster = new THREE.Raycaster();
+var terrainMesh=null;
+
+function registerActors(root){
+  root.traverse(function(o){
+    if(o.isMesh){
+      o.castShadow = true; o.receiveShadow = true;
+      var g=o.geometry;
+      if(g && g.attributes.color && o.material){
+        var m=o.material;
+        if(!m.vertexColors){ m=m.clone(); o.material=m; }
+        m.vertexColors=true;
+      }
+      if(o.name==='WaterSurface'){ water=o; setupWater(o); }
+      else if(o.name==='Waterfall'){ waterfall=o; setupWaterfall(o); }
+      else if(o.name==='Terrain'){ terrainMesh=o; }
+    }
+  });
+  scene.traverse(function(o){
+    if(o.isMesh && o.material && o.material.name==='M_PaperLantern')
+      paperMat=o.material;
+  });
+  root.traverse(function(o){
+    if(/^Koi_\d+$/.test(o.name)){
+      var tail=null;
+      o.traverse(function(c){ if(/_Tail$/.test(c.name)) tail=c; });
+      koi.push({root:o, tail:tail,
+        cx:POND.cx+(Math.random()-0.5)*6, cy:POND.cy+(Math.random()-0.5)*4,
+        rad:1.6+Math.random()*2.4,
+        spd:(0.25+Math.random()*0.35)*(Math.random()<0.5?-1:1),
+        ph:Math.random()*6.28, depth:0.12+Math.random()*0.16});
+    }
+  });
+  buildPetals();
+}
+
+function setupWater(o){
+  waterBase = o.geometry.attributes.position.array.slice(0);
+  var rip = rippleNormalTexture();
+  rip.repeat.set(0.55,0.55);
+  o.material = new THREE.MeshStandardMaterial({
+    color:0x123c42, roughness:0.10, metalness:0.0,
+    transparent:true, opacity:0.60,
+    normalMap:rip, normalScale:new THREE.Vector2(0.55,0.55),
+    envMapIntensity:1.1, side:THREE.FrontSide});
+  o.castShadow=false;
+}
+function setupWaterfall(o){
+  waterfallTex = streakTexture();
+  waterfallTex.repeat.set(1,1.6);
+  o.material = new THREE.MeshStandardMaterial({
+    map:waterfallTex, color:0xdfe9ee, roughness:0.25, metalness:0.0,
+    transparent:true, opacity:0.92, side:THREE.DoubleSide});
+  o.castShadow=false;
+}
+function buildPetals(){
+  var N=240;
+  var geo=new THREE.PlaneGeometry(0.10,0.075);
+  var mat=new THREE.MeshStandardMaterial({
+    map:petalTexture(), transparent:true, alphaTest:0.35,
+    side:THREE.DoubleSide, roughness:0.7, metalness:0.0, color:0xffffff});
+  petals=new THREE.InstancedMesh(geo,mat,N);
+  petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  petals.frustumCulled=false;
+  petals.castShadow=false;
+  scene.add(petals);
+  for(var i=0;i<N;i++) petalState.push(spawnPetal(true));
+}
+function spawnPetal(init){
+  var c=CHERRIES[(Math.random()*CHERRIES.length)|0];
+  var a=Math.random()*Math.PI*2, r=3.4*c[2]*Math.sqrt(Math.random());
+  return {
+    x:c[0]+Math.cos(a)*r, z:c[1]+Math.sin(a)*r,   // blender x,y
+    y:(init? 1.5+Math.random()*5.5 : 5.0+Math.random()*3.0),
+    vy:0.28+Math.random()*0.4, ph:Math.random()*6.28,
+    rs:(Math.random()-0.5)*2.4, rx:Math.random()*3.14, ry:Math.random()*3.14
+  };
+}
+var _m4=new THREE.Matrix4(), _q=new THREE.Quaternion(),
+    _e=new THREE.Euler(), _v=new THREE.Vector3(), _s=new THREE.Vector3(1,1,1);
+function updatePetals(dt,t){
+  for(var i=0;i<petalState.length;i++){
+    var p=petalState[i];
+    p.y-=p.vy*dt;
+    p.x+=Math.sin(t*0.9+p.ph)*0.35*dt;
+    p.z+=Math.cos(t*0.7+p.ph)*0.30*dt;
+    p.rx+=p.rs*dt; p.ry+=p.rs*0.7*dt;
+    if(p.y< -0.2){ petalState[i]=spawnPetal(false); continue; }
+    _e.set(p.rx,p.ry,p.ph);
+    _q.setFromEuler(_e);
+    _v.set(p.x, p.y, -p.z);          // blender -> three
+    _m4.compose(_v,_q,_s);
+    petals.setMatrixAt(i,_m4);
+  }
+  petals.instanceMatrix.needsUpdate=true;
+}
+function updateKoi(dt,t){
+  for(var i=0;i<koi.length;i++){
+    var k=koi[i];
+    k.ph+=k.spd*dt;
+    // swim path in blender pond space
+    var bx=k.cx+Math.cos(k.ph)*k.rad;
+    var by=k.cy+Math.sin(k.ph)*k.rad*0.72;
+    var dx=bx-POND.cx, dy=by-POND.cy;
+    var th=Math.atan2(dy,dx), R=pondRadius(th)*0.86;
+    var rr=Math.sqrt(dx*dx+dy*dy);
+    if(rr>R){ bx=POND.cx+dx/rr*R; by=POND.cy+dy/rr*R; }
+    var ix=bx-ISLAND.cx, iy=by-ISLAND.cy, ir=Math.sqrt(ix*ix+iy*iy);
+    if(ir<ISLAND.r+1.1){ bx=ISLAND.cx+ix/(ir||1)*(ISLAND.r+1.1);
+                         by=ISLAND.cy+iy/(ir||1)*(ISLAND.r+1.1); }
+    var nbx=k.cx+Math.cos(k.ph+0.10)*k.rad;
+    var nby=k.cy+Math.sin(k.ph+0.10)*k.rad*0.72;
+    var yaw=Math.atan2(nby-by, nbx-bx);   // blender heading
+    k.root.position.set(bx, POND.waterZ-k.depth+Math.sin(t*0.6+k.ph)*0.07, -by);
+    k.root.rotation.y=yaw;                // blender heading -> three yaw
+    k.root.rotation.z=Math.sin(t*2.1+k.ph)*0.05;
+    if(k.tail) k.tail.rotation.y=Math.sin(t*5.2+k.ph*3)*0.5;
+  }
+}
+function updateWater(t){
+  if(!water) return;
+  var pos=water.geometry.attributes.position;
+  var arr=pos.array;
+  for(var i=0;i<arr.length;i+=3){
+    var x=waterBase[i], y=waterBase[i+2];   // three-space x,z of water grid
+    arr[i+1]=waterBase[i+1]
+      + 0.030*Math.sin(x*1.35+t*1.6)
+      + 0.024*Math.sin(y*1.75-t*1.25)
+      + 0.018*Math.sin((x+y)*0.8+t*2.2);
+  }
+  pos.needsUpdate=true;
+  water.geometry.computeVertexNormals();
+  if(water.material.normalMap){
+    water.material.normalMap.offset.x=t*0.014;
+    water.material.normalMap.offset.y=t*0.011;
+  }
+  if(waterfall && waterfallTex){
+    waterfallTex.offset.y=-t*0.55;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  walk mode
+ * ------------------------------------------------------------------ */
+var walking=false, yaw=0, pitch=0;
+var keys={};
+var walkPos=new THREE.Vector3();
+function setWalk(on){
+  walking=on;
+  document.getElementById('bWalk').classList.toggle('on',on);
+  controls.enabled=!on;
+  if(on){
+    walkPos.set(camera.position.x, 0, camera.position.z);
+    var e=new THREE.Euler().setFromQuaternion(camera.quaternion,'YXZ');
+    yaw=e.y; pitch=e.x;
+    if(renderer.domElement.requestPointerLock)
+      renderer.domElement.requestPointerLock();
+    setHint('walk &mdash; WASD move &middot; mouse look &middot; Esc or Walk button to exit');
+  }else{
+    if(document.exitPointerLock) document.exitPointerLock();
+    controls.target.copy(walkPos).add(
+      new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(8));
+    controls.update();
+    setHint(null);
+  }
+}
+document.addEventListener('mousemove',function(ev){
+  if(!walking || document.pointerLockElement!==renderer.domElement) return;
+  yaw   -= ev.movementX*0.0024;
+  pitch -= ev.movementY*0.0024;
+  pitch = Math.max(-1.35, Math.min(1.35, pitch));
+});
+document.addEventListener('keydown',function(ev){
+  keys[ev.code]=true;
+  if(ev.code==='KeyR' && !walking) resetView();
+  if(ev.code==='KeyN') toggleNight();
+  if(ev.code==='KeyF') toggleFull();
+});
+document.addEventListener('keyup',function(ev){ keys[ev.code]=false; });
+document.addEventListener('pointerlockchange',function(){
+  if(walking && document.pointerLockElement!==renderer.domElement) setWalk(false);
+});
+var DOWN=new THREE.Vector3(0,-1,0);
+function updateWalk(dt){
+  var sp=(keys['ShiftLeft']||keys['ShiftRight'])?9.0:4.2;
+  var fx=0,fz=0;
+  if(keys['KeyW']||keys['ArrowUp'])fz+=1;
+  if(keys['KeyS']||keys['ArrowDown'])fz-=1;
+  if(keys['KeyA']||keys['ArrowLeft'])fx-=1;
+  if(keys['KeyD']||keys['ArrowRight'])fx+=1;
+  var sy=Math.sin(yaw), cy=Math.cos(yaw);
+  var mx=(-sy*fz + cy*fx), mz=(-cy*fz - sy*fx);
+  var len=Math.hypot(mx,mz)||1;
+  walkPos.x+=mx/len*sp*dt; walkPos.z+=mz/len*sp*dt;
+  var r=Math.hypot(walkPos.x,walkPos.z);
+  if(r>TERRAIN_LIM){ walkPos.x*=TERRAIN_LIM/r; walkPos.z*=TERRAIN_LIM/r; }
+  var gy=0;
+  if(terrainMesh){
+    raycaster.set(new THREE.Vector3(walkPos.x,60,walkPos.z), DOWN);
+    var hit=raycaster.intersectObject(terrainMesh,false);
+    if(hit.length) gy=hit[0].point.y;
+  }
+  var eye=gy+1.65;
+  camera.position.x+=(walkPos.x-camera.position.x)*Math.min(1,dt*10);
+  camera.position.z+=(walkPos.z-camera.position.z)*Math.min(1,dt*10);
+  camera.position.y+=(eye-camera.position.y)*Math.min(1,dt*8);
+  var e=new THREE.Euler(pitch,yaw,0,'YXZ');
+  camera.quaternion.setFromEuler(e);
+}
+
+/* ------------------------------------------------------------------ *
+ *  ui
+ * ------------------------------------------------------------------ */
+var hintEl=document.getElementById('hint');
+var hintTimer=null;
+function setHint(txt){
+  if(txt){ hintEl.innerHTML=txt; hintEl.classList.remove('fade'); }
+  else{
+    clearTimeout(hintTimer);
+    hintTimer=setTimeout(function(){hintEl.classList.add('fade');},9000);
+  }
+}
+function resetView(){
+  if(walking) setWalk(false);
+  camera.position.copy(HOME_POS);
+  controls.target.copy(HOME_TGT);
+  controls.update();
+}
+function toggleNight(){
+  nightTarget = nightTarget? 0:1;
+  document.getElementById('bNight').classList.toggle('on', !!nightTarget);
+  document.getElementById('bNight').textContent = nightTarget? 'Day':'Night';
+}
+function toggleFull(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+}
+document.getElementById('bReset').onclick=resetView;
+document.getElementById('bWalk').onclick=function(){ setWalk(!walking); };
+document.getElementById('bNight').onclick=toggleNight;
+document.getElementById('bFull').onclick=toggleFull;
+
+window.addEventListener('resize',function(){
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+/* ------------------------------------------------------------------ *
+ *  load the embedded GLB
+ * ------------------------------------------------------------------ */
+var fillEl=document.getElementById('fill');
+var loadEl=document.getElementById('load');
+function setProgress(p){ fillEl.style.width=(p*100).toFixed(0)+'%'; }
+function fail(msg){
+  var e=document.getElementById('err');
+  e.style.display='flex'; e.textContent=msg;
+  loadEl.classList.add('done');
+}
+setProgress(0.08);
+function decodeGLB(){
+  var bin=atob(GLB_B64);
+  var n=bin.length, bytes=new Uint8Array(n);
+  for(var i=0;i<n;i++) bytes[i]=bin.charCodeAt(i);
+  return bytes.buffer;
+}
+setTimeout(function(){
+  setProgress(0.35);
+  setTimeout(function(){
+    var buf;
+    try{ buf=decodeGLB(); }
+    catch(e){ fail('Failed to decode the embedded model: '+e); return; }
+    setProgress(0.6);
+    new THREE.GLTFLoader().parse(buf,'',function(gltf){
+      setProgress(0.85);
+      scene.add(gltf.scene);
+      registerActors(gltf.scene);
+      window.__garden = {scene:scene, camera:camera, controls:controls,
+                         renderer:renderer, koi:koi, lanternLights:lanternLights};
+      setProgress(1.0);
+      if(renderer.compile) renderer.compile(scene,camera);
+      renderer.render(scene,camera);
+      requestAnimationFrame(function(){
+        loadEl.classList.add('done');
+        document.body.classList.add('ready');
+        setHint(null);
+        clock.start();
+        loop();
+      });
+    },function(e){ fail('Failed to parse the garden model: '+e); });
+  },60);
+},60);
+
+/* ------------------------------------------------------------------ *
+ *  main loop
+ * ------------------------------------------------------------------ */
+var clock={last:0, start:function(){this.last=performance.now();}};
+var elapsed=0;
+function loop(){
+  requestAnimationFrame(loop);
+  var now=performance.now();
+  var dt=Math.min(0.05,(now-clock.last)/1000);
+  clock.last=now;
+  elapsed+=dt;
+  if(walking) updateWalk(dt);
+  else controls.update();
+  if(Math.abs(nightT-nightTarget)>0.001){
+    nightT += (nightTarget-nightT)*Math.min(1,dt*2.2);
+    applyEnv(nightT);
+  }
+  updateWater(elapsed);
+  updateKoi(dt,elapsed);
+  updatePetals(dt,elapsed);
+  renderer.render(scene,camera);
+}
+})();
+</script>
+</body>
+</html>
