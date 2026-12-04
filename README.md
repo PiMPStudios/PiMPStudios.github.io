@@ -1,6 +1,4 @@
-# PiMPStudios.github.io
-
-Model pages:
+# Model pages
 
 - [deepseek-v4.1-flash-iq2-xxs](deepseek-v4.1-flash-iq2-xxs/) — Pagoda Garden
 - [deepseek-v4.1-flash-nvfp4](deepseek-v4.1-flash-nvfp4/) — Komorebi
