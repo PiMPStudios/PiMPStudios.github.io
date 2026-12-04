@@ -20,10 +20,26 @@
     font-size: 1.7rem;
     letter-spacing: 0.04em;
   }
-  p.lead { margin: 0 0 2rem; color: #b7aea2; font-size: 0.95rem; }
-  ul { list-style: none; margin: 0; padding: 0; }
-  li { border-top: 1px solid rgba(243, 236, 226, 0.14); }
-  li:last-child { border-bottom: 1px solid rgba(243, 236, 226, 0.14); }
+  p.lead { margin: 0 0 1.25rem; color: #b7aea2; font-size: 0.95rem; }
+  .about { margin: 0 0 2.25rem; }
+  .about p, .about li { color: #cfc6ba; font-size: 0.98rem; }
+  .about p { margin: 0 0 0.85rem; }
+  .about h2 {
+    margin: 1.35rem 0 0.55rem;
+    font-weight: 500;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+  }
+  .about ul { margin: 0 0 0.85rem; padding-left: 1.15rem; }
+  .about li { margin: 0.2rem 0; }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.86em;
+    color: #f2d7a4;
+  }
+  ul.pages { list-style: none; margin: 0; padding: 0; }
+  ul.pages li { border-top: 1px solid rgba(243, 236, 226, 0.14); }
+  ul.pages li:last-child { border-bottom: 1px solid rgba(243, 236, 226, 0.14); }
   a {
     display: flex;
     justify-content: space-between;
@@ -41,7 +57,18 @@
 <main>
   <h1>PiMP Studios</h1>
   <p class="lead">Model pages</p>
-  <ul>
+  <div class="about">
+    <p>Each link is one model’s take on the same assignment: a Japanese pagoda garden you can move around in the browser. The model had to build it, not describe it.</p>
+    <h2>How they were built</h2>
+    <p>The scene is generated with Python inside Blender. Scripts use Blender’s own API, <code>bpy</code>, and run from Blender’s command line in the background. Nothing talks to Blender through MCP or another connector.</p>
+    <ul>
+      <li><code>garden.blend</code> is the editable Blender project.</li>
+      <li><code>garden.glb</code> is the glTF export of that scene.</li>
+      <li><code>index.html</code> is a Three.js viewer of the export. Three.js and the model are bundled into the page when a separate file would not load from disk, so it opens in a browser with no server.</li>
+    </ul>
+    <p>The brief asks for a five-story pagoda with curved tile roofs and vermilion timber, set in cherry, maple, pine, and bamboo, with stone lanterns, a torii, raked gravel, and a koi pond, waterfall, and wooden bridge. The viewer orbits, zooms, and pans, and can walk the garden or switch to night. Water, koi, and blossom petals are animated.</p>
+  </div>
+  <ul class="pages">
     <li><a href="deepseek-v4.1-flash-iq2-xxs/"><span class="name">deepseek-v4.1-flash-iq2-xxs</span><span class="what">Pagoda Garden</span></a></li>
     <li><a href="deepseek-v4.1-flash-nvfp4/"><span class="name">deepseek-v4.1-flash-nvfp4</span><span class="what">Komorebi</span></a></li>
     <li><a href="qwen3.8-27b-nvfp4/"><span class="name">qwen3.8-27b-nvfp4</span><span class="what">Pagoda Garden</span></a></li>
