@@ -1,0 +1,1 @@
+{"name":"garden-build","private":true,"type":"module","dependencies":{"esbuild":"^0.25.12","three":"^0.187.0"}}

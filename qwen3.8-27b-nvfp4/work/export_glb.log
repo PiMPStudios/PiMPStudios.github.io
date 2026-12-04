@@ -1,0 +1,217 @@
+00:00.213  blend            | Read blend: "/Users/tweaver/Developer/GitRepos/Model-Test/qwen3.8-27b-nvfp4/new/garden.blend"
+   bake target active=Image Texture selected=True
+baking Terrain / M_Terrain @ 2048 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 19406 / 20021
+  done Terrain (28s)
+   bake target active=Image Texture selected=True
+baking PagodaRoofTiles / M_RoofTile @ 2048 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 17971 / 20021
+  done PagodaRoofTiles (57s)
+   bake target active=Image Texture selected=True
+baking PagodaWalls / M_Wood @ 1024 ...
+Info: No active and selected image texture node found in material "M_WoodLight" (1) for object "PagodaWalls"
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 6242 / 20069
+   bake target active=Image Texture selected=True
+baking PagodaWalls / M_WoodLight @ 1024 ...
+Info: Circular dependency for image "bake_M_Wood_PagodaWalls" from object "PagodaWalls"
+Info: Baking map saved to internal image, save it externally or pack it
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 6895 / 20069
+  done PagodaWalls (72s)
+   bake target active=Image Texture selected=True
+baking RocksMoss / M_RockMoss @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 9106 / 20069
+  done RocksMoss (79s)
+   bake target active=Image Texture selected=True
+baking RocksPlain / M_Stone @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 11654 / 20069
+  done RocksPlain (87s)
+   bake target active=Image Texture selected=True
+baking PagodaPlatform / M_Stone @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 17016 / 20069
+  done PagodaPlatform (94s)
+   bake target active=Image Texture selected=True
+baking GravelZen / M_Gravel @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 12146 / 20069
+  done GravelZen (102s)
+   bake target active=Image Texture selected=True
+baking BambooStems / M_BambooStem @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 11553 / 20069
+  done BambooStems (109s)
+   bake target active=Image Texture selected=True
+baking BambooLeaves / M_BambooLeaf @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 5007 / 20069
+  done BambooLeaves (117s)
+   bake target active=Image Texture selected=True
+baking SakuraCanopy / M_Blossom @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 9926 / 20069
+  done SakuraCanopy (124s)
+   bake target active=Image Texture selected=True
+baking MapleFoliage / M_Maple @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 6679 / 20069
+  done MapleFoliage (132s)
+   bake target active=Image Texture selected=True
+baking PineFoliage / M_Pine @ 1024 ...
+Info: Baking map saved to internal image, save it externally or pack it
+  in-memory nonzero sample: 8795 / 20069
+  done PineFoliage (139s)
+exporting GLB ...
+INFO Draco is available, use library at /Applications/Blender.app/Contents/Resources/lib/libbf_intern_draco_bridge.dylib
+INFO MeshOptimizer is available, use library at /Applications/Blender.app/Contents/Resources/lib/libbf_intern_meshopt_bridge.dylib
+21:55:50 | INFO: Starting glTF 2.0 export
+21:55:50 | INFO: Extracting primitive: BambooLeaves
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: BambooStems
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: BridgeAbutments
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: BridgeBeams
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: BridgeDeck
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: BridgePosts
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: BridgeRails
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Hills
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Hills.001
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: DistantTrees
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Fences
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Ferns
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Flame0
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Flame1
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Flame2
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Flame3
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Flame4
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: foam
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: Grass
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: GravelZen
+21:55:50 | INFO: Primitives created: 1
+21:55:50 | INFO: Extracting primitive: GroundPetals
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koi0
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koit0
+21:55:51 | INFO: Primitives created: 0
+21:55:51 | WARNING: Mesh 'koit0' has no primitives and will be omitted.
+21:55:51 | INFO: Extracting primitive: koi1
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koit1
+21:55:51 | INFO: Primitives created: 0
+21:55:51 | WARNING: Mesh 'koit1' has no primitives and will be omitted.
+21:55:51 | INFO: Extracting primitive: koi2
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koit2
+21:55:51 | INFO: Primitives created: 0
+21:55:51 | WARNING: Mesh 'koit2' has no primitives and will be omitted.
+21:55:51 | INFO: Extracting primitive: koi3
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koit3
+21:55:51 | INFO: Primitives created: 0
+21:55:51 | WARNING: Mesh 'koit3' has no primitives and will be omitted.
+21:55:51 | INFO: Extracting primitive: koi4
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koit4
+21:55:51 | INFO: Primitives created: 0
+21:55:51 | WARNING: Mesh 'koit4' has no primitives and will be omitted.
+21:55:51 | INFO: Extracting primitive: koi5
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: koit5
+21:55:51 | INFO: Primitives created: 0
+21:55:51 | WARNING: Mesh 'koit5' has no primitives and will be omitted.
+21:55:51 | INFO: Extracting primitive: Lanterns
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: LilyFlowers
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: LilyPads
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: MapleFoliage
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: MapleTrunks
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaBrackets
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaColumns
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaFinial
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaGold
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaInterior
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaLattice
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaPlatform
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaRailings
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaRoofSub
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaRoofTiles
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PagodaWalls
+21:55:51 | INFO: Primitives created: 2
+21:55:51 | INFO: Extracting primitive: PathStones
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PineFoliage
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PineTrunks
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: PondWater
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: RocksMoss
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: RocksPlain
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: SakuraCanopy
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: SakuraTrunks
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: Terrain
+21:55:51 | WARNING: The active Vertex Color will not be exported, as it is not used in the node tree of the material
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: Torii
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: ToriiCap
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: Tsubo
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: tsubowater
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Extracting primitive: WaterfallSheet
+21:55:51 | INFO: Primitives created: 1
+21:55:51 | INFO: Finished glTF 2.0 export in 0.4437289237976074 s
+
+GLB exported: /Users/tweaver/Developer/GitRepos/Model-Test/qwen3.8-27b-nvfp4/new/garden.glb (38.1 MB) in 140s
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:31:21)
+
+Blender quit

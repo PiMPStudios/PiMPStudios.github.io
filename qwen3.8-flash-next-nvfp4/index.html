@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Pagoda Garden — a procedural Japanese garden</title>
+<style>
+  :root {
+    --ink: rgba(14, 18, 26, 0.72);
+    --ink-soft: rgba(14, 18, 26, 0.45);
+    --line: rgba(255, 255, 255, 0.16);
+    --text: #f4f6fa;
+    --dim: rgba(244, 246, 250, 0.62);
+    --accent: #f2b880;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f16; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Helvetica Neue", sans-serif; }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  .card {
+    background: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    color: var(--text);
+  }
+
+  /* ---- title ---- */
+  #title {
+    position: fixed; top: 18px; left: 18px; padding: 12px 16px 13px;
+    max-width: min(330px, 62vw); pointer-events: none;
+  }
+  #title h1 { margin: 0; font-size: 15px; letter-spacing: 0.055em; font-weight: 600; }
+  #title h1 span { color: var(--accent); }
+  #title p { margin: 5px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--dim); }
+  #title .jp { font-size: 12px; letter-spacing: 0.22em; color: rgba(244,246,250,.42); margin-top: 7px; }
+
+  /* ---- controls ---- */
+  #panel {
+    position: fixed; left: 18px; bottom: 18px; padding: 10px;
+    display: flex; flex-wrap: wrap; gap: 7px; max-width: min(720px, calc(100vw - 36px));
+  }
+  button {
+    appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,0.05);
+    color: var(--text); font: inherit; font-size: 11.5px; letter-spacing: 0.035em;
+    padding: 7px 11px; border-radius: 9px; cursor: pointer; transition: .16s ease;
+    white-space: nowrap;
+  }
+  button:hover { background: rgba(255,255,255,0.13); transform: translateY(-1px); }
+  button.on { background: var(--accent); border-color: var(--accent); color: #241a10; font-weight: 600; }
+  #panel .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 3px; }
+  #panel .grp { font-size: 9.5px; letter-spacing: .16em; color: var(--dim); align-self: center; padding-right: 2px; }
+
+  /* ---- hint / stats ---- */
+  #hint {
+    position: fixed; right: 18px; bottom: 18px; padding: 9px 12px;
+    font-size: 10.5px; line-height: 1.65; color: var(--dim); text-align: right;
+  }
+  #hint b { color: var(--text); font-weight: 600; }
+  #clock { margin-top: 5px; color: rgba(244,246,250,.4); font-variant-numeric: tabular-nums; }
+
+  /* ---- loader ---- */
+  #load {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 20px;
+    background: radial-gradient(120% 100% at 50% 30%, #1b2432 0%, #0a0d14 70%);
+    z-index: 20; transition: opacity .7s ease; text-align: center; padding: 24px;
+  }
+  #load.gone { opacity: 0; pointer-events: none; }
+  #load .glyph { font-size: 30px; letter-spacing: .34em; color: #e8b98a; opacity: .92; }
+  #load .name { font-size: 12.5px; letter-spacing: .2em; color: rgba(244,246,250,.66); }
+  #bar { width: min(340px, 74vw); height: 2px; background: rgba(255,255,255,.12); border-radius: 2px; overflow: hidden; }
+  #bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #d98f5c, #f4d7ac); transition: width .22s ease; }
+  #pct { font-size: 10.5px; color: rgba(244,246,250,.5); letter-spacing: .1em; }
+  #err { max-width: 560px; font-size: 12px; line-height: 1.7; color: #ffb4a2; display: none; }
+  #err code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 5px; }
+  @media (max-width: 640px) {
+    #hint { display: none; }
+    #title { padding: 9px 12px; }
+    #title p, #title .jp { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="title" class="card">
+  <h1>PAGODA <span>GARDEN</span></h1>
+  <p>Five-story go-no-tō above a koi pond, procedurally built in Blender.
+     Drag to orbit, scroll to zoom, right-drag to pan.</p>
+  <div class="jp">五重塔・庭園</div>
+</div>
+
+<div id="panel" class="card">
+  <span class="grp">LIGHT</span>
+  <button id="b-day" class="on">Day</button>
+  <button id="b-night">Night</button>
+  <div class="sep"></div>
+  <span class="grp">MOTION</span>
+  <button id="b-koi" class="on">Koi</button>
+  <button id="b-petals" class="on">Petals</button>
+  <button id="b-water" class="on">Water</button>
+  <div class="sep"></div>
+  <span class="grp">VIEW</span>
+  <button data-view="hero" class="on">Hero</button>
+  <button data-view="gate">Gate</button>
+  <button data-view="pond">Pond</button>
+  <button data-view="bridge">Bridge</button>
+  <button data-view="zen">Zen</button>
+  <button data-view="aerial">Aerial</button>
+  <div class="sep"></div>
+  <button id="b-shadow">Shadows</button>
+  <button id="b-orbit">Auto-orbit</button>
+</div>
+
+<div id="hint" class="card">
+  <div><b>drag</b> orbit &nbsp; <b>scroll</b> zoom &nbsp; <b>right-drag</b> pan</div>
+  <div><b>N</b> night &nbsp; <b>1–6</b> views &nbsp; <b>O</b> auto-orbit</div>
+  <div id="clock"></div>
+</div>
+
+<div id="load">
+  <div class="glyph">〰⛩〰</div>
+  <div class="name">BUILDING THE GARDEN</div>
+  <div id="bar"><i></i></div>
+  <div id="pct">reading garden.glb</div>
+  <div id="err"></div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/GLTFLoader.js"></script>
+<script>
+/* ------------------------------------------------------------------ helpers */
+const $ = (id) => document.getElementById(id);
+const bar = $('bar').firstElementChild, pct = $('pct');
+function progress(frac, label) {
+  bar.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%';
+  if (label) pct.textContent = label;
+}
+function fail(msg) {
+  const e = $('err');
+  e.style.display = 'block';
+  e.innerHTML = msg;
+  pct.textContent = 'could not open the garden';
+}
+
+/* three r147 keeps colour management mostly implicit; make it explicit. */
+const DAY = {
+  sky: new THREE.Color(0xbcd3e8), fog: new THREE.Color(0xc9dae8),
+  sun: new THREE.Color(0xffe3c4), hemiSky: new THREE.Color(0x9fc0e0),
+  hemiGround: new THREE.Color(0x5c6a4a),
+  sunI: 2.35, hemiI: 0.62, ambI: 0.16, glow: 0.0, exposure: 1.00, fogD: 0.00160
+};
+const NIGHT = {
+  sky: new THREE.Color(0x0c1424), fog: new THREE.Color(0x101a2c),
+  sun: new THREE.Color(0x8fb2ff), hemiSky: new THREE.Color(0x2a3b5c),
+  hemiGround: new THREE.Color(0x111710),
+  sunI: 0.26, hemiI: 0.34, ambI: 0.16, glow: 12.0, exposure: 1.30, fogD: 0.00260
+};
+
+/* ----------------------------------------------------------------- renderer */
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = DAY.exposure;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = DAY.sky.clone();
+scene.fog = new THREE.FogExp2(DAY.fog.clone().getHex(), DAY.fogD);
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.35, 2600);
+
+/* The scene was authored in Blender (Z up) and exported through glTF, which is
+   right-handed Y up: a Blender point (x, y, z) lands in three.js at
+   (x, z, -y). Every number below is written in Blender coordinates - the
+   coordinates the layout, the cameras and preview.png use - and converted
+   here, once. Getting this wrong is exactly what buries the camera 58 m under
+   the garden on load. */
+const bl = (v) => new THREE.Vector3(v[0], v[2], -v[1]);
+const fovFor = (lens) => 2 * Math.atan(18.0 / lens) * 180 / Math.PI;   // 36 mm sensor
+
+const VIEWS = {
+  hero:    { pos: [33.0, -56.0, 13.0], look: [-7.0,  2.0, 12.5], lens: 31 },
+  gate:    { pos: [ 1.5, -56.0,  1.9], look: [ 0.0,-40.0,  4.5], lens: 40 },
+  pond:    { pos:[-13.0, -17.0,  1.7], look:[-24.0, -4.0,  0.4], lens: 45 },
+  bridge:  { pos: [-9.0, -20.5,  2.0], look:[-22.0, -7.5,  1.6], lens: 44 },
+  zen:     { pos: [13.5,  -8.0,  2.6], look: [26.0,  4.0,  1.4], lens: 44 },
+  aerial:  { pos: [30.0, -40.0, 34.0], look: [-2.0,  4.0,  2.0], lens: 46 }
+};
+let view = 'hero';
+function setViewInstant(name) {
+  const v = VIEWS[name] || VIEWS.hero;
+  camera.position.copy(bl(v.pos));
+  camera.fov = fovFor(v.lens);
+  camera.updateProjectionMatrix();
+}
+setViewInstant('hero');
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.copy(bl(VIEWS.hero.look));
+controls.enableDamping = true;
+controls.dampingFactor = 0.055;
+controls.minDistance = 2.2;
+controls.maxDistance = 320;
+controls.maxPolarAngle = Math.PI * 0.492;   // never look up from under the ground
+controls.rotateSpeed = 0.62;
+controls.zoomSpeed = 0.85;
+controls.panSpeed = 0.7;
+
+/* --------------------------------------------------------------- light rig */
+const hemi = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, DAY.hemiI);
+scene.add(hemi);
+const amb = new THREE.AmbientLight(0xffffff, DAY.ambI);
+scene.add(amb);
+const sun = new THREE.DirectionalLight(DAY.sun, DAY.sunI);
+/* Blender sun: azimuth 168 deg (from the south), elevation 44 deg. Three's
+   scene is Blender's with Y up (glTF exporter flips Y/Z), so map likewise. */
+(function placeSun() {
+  const az = THREE.MathUtils.degToRad(168), el = THREE.MathUtils.degToRad(44);
+  /* the direction the light comes FROM, in Blender space, converted */
+  const from = new THREE.Vector3(Math.cos(el) * Math.sin(az),      // blender x
+                                 Math.cos(el) * Math.cos(az),      // blender y
+                                 Math.sin(el));                    // blender z (up)
+  sun.position.copy(bl([from.x, from.y, from.z]).multiplyScalar(220));
+  sun.target.position.set(0, 0, 0);
+})();
+scene.add(sun); scene.add(sun.target);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 20; sun.shadow.camera.far = 460;
+sun.shadow.camera.left = -78; sun.shadow.camera.right = 78;
+sun.shadow.camera.top = 78; sun.shadow.camera.bottom = -78;
+sun.shadow.bias = -0.0009;
+sun.shadow.normalBias = 0.045;
+
+/* ------------------------------------------------------------------- model */
+const params = new URLSearchParams(location.search);
+let garden = null, mixer = null, clock = new THREE.Clock();
+let waterMats = [], glowMeshes = [], glowLights = [], petalField = null, koiClips = [];
+let shadowsOn = true, night = false, autoOrbit = false;
+let animOn = { koi: true, petals: true, water: true };
+
+function enableShadows(obj) {
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    const n = (o.name || '');
+    if (/petal|far_forest|far_hills|water|foam/i.test(n)) { o.castShadow = false; }
+    else o.castShadow = true;
+    if (/terrain|ground|gravel|path|pad|platform|water|pond/i.test(n)) o.receiveShadow = true;
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        m.envMapIntensity = 0.55;
+        if (/glow|lamp/i.test(m.name || '') && m.emissive) {
+          m.userData.baseEmissiveIntensity = m.emissiveIntensity == null ? 1 : m.emissiveIntensity;
+        }
+        if (/water|foam/i.test(m.name || '')) waterMats.push(m);
+      }
+    }
+  });
+}
+
+function collectGlow(root) {
+  const seen = new Set();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    if (!/_glow|glow\.|lantern_flame|flame/i.test(o.name || '')) return;
+    const p = new THREE.Vector3();
+    o.getWorldPosition(p);
+    const key = p.x.toFixed(1) + ':' + p.y.toFixed(1) + ':' + p.z.toFixed(1);
+    if (seen.has(key)) return;
+    seen.add(key);
+    if (glowLights.length > 34) return;
+    const L = new THREE.PointLight(0xffb066, 0.0, 17.0, 1.7);
+    L.position.copy(p).add(new THREE.Vector3(0, 0.05, 0));
+    scene.add(L);
+    glowLights.push(L);
+    glowMeshes.push(o);
+  });
+}
+
+/* ------------------------------------------------- ground collision lookup */
+/* A coarse height map baked from the terrain mesh once, so the camera can be
+   kept above the ground wherever the user drags it and each falling petal can
+   stop at the slope underneath it instead of at sea level. */
+const GROUND = { n: 128, min: -92, max: 92, h: null, has: null };
+
+function buildGroundGrid(root) {
+  const n = GROUND.n, span = GROUND.max - GROUND.min;
+  GROUND.h = new Float32Array(n * n).fill(-1e4);
+  GROUND.has = new Uint8Array(n * n);
+  const m4 = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh || !/^terrain/i.test(o.name || '')) return;
+    const pos = o.geometry.attributes.position;
+    m4.copy(o.matrixWorld);
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(m4);
+      const gx = Math.floor((p.x - GROUND.min) / span * n);
+      const gz = Math.floor((p.z - GROUND.min) / span * n);
+      if (gx < 0 || gz < 0 || gx >= n || gz >= n) continue;
+      const k = gz * n + gx;
+      if (p.y > GROUND.h[k]) GROUND.h[k] = p.y;
+      GROUND.has[k] = 1;
+    }
+  });
+  // grow known values into the empty cells so lookups never fall through
+  for (let pass = 0; pass < 6; pass++) {
+    const src = GROUND.h.slice();
+    for (let z = 1; z < n - 1; z++) {
+      for (let x = 1; x < n - 1; x++) {
+        const k = z * n + x;
+        if (GROUND.has[k]) continue;
+        let best = -1e4, cnt = 0;
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+          const v = src[(z + dz) * n + (x + dx)];
+          if (v > -9000) { best = Math.max(best, v); cnt++; }
+        }
+        if (cnt) GROUND.h[k] = best;
+      }
+    }
+  }
+  let filled = 0;
+  for (let i = 0; i < n * n; i++) if (GROUND.h[i] > -9000) filled++;
+  console.log('ground grid cells ' + filled + '/' + (n * n));
+}
+
+function groundAt(x, z) {
+  const n = GROUND.n, span = GROUND.max - GROUND.min;
+  if (!GROUND.h) return 2;
+  const gx = Math.floor((x - GROUND.min) / span * n);
+  const gz = Math.floor((z - GROUND.min) / span * n);
+  if (gx < 0 || gz < 0 || gx >= n || gz >= n) return 1.0;   // outside: valley floor
+  const a = GROUND.h[gz * n + gx];
+  if (a < -9000) return 2;
+  // thicken the lookup with the neighbourhood: cards and canopy hide the true floor
+  let best = a;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const xx = gx + dx, zz = gz + dz;
+    if (xx < 0 || zz < 0 || xx >= n || zz >= n) continue;
+    const v = GROUND.h[zz * n + xx];
+    if (v > -9000) best = Math.max(best, v);
+  }
+  return best;
+}
+
+function clampAboveGround() {
+  const cy = groundAt(camera.position.x, camera.position.z) + 1.15;
+  if (camera.position.y < cy) camera.position.y = cy;
+  const ty = groundAt(controls.target.x, controls.target.z) + 0.35;
+  if (controls.target.y < ty) controls.target.y = ty;
+}
+
+function buildPetalField(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || !/^petals_air/i.test(o.name || '')) return;
+    const geo = o.geometry;
+    const pos = geo.attributes.position;
+    const base = new Float32Array(pos.array.length);
+    base.set(pos.array);
+    const n = pos.count;
+    const centre = new Float32Array(n * 3);   // per-vertex copy of its petal centre
+    const local = new Float32Array(n * 3);    // vertex relative to that centre
+    const band = new Float32Array(n * 2);     // ground height, fall window
+    const uv1 = geo.attributes.uv1 || geo.attributes.uv2;
+    for (let i = 0; i < n; i += 4) {          // authored as one quad per petal
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < 4; k++) {
+        cx += base[(i + k) * 3]; cy += base[(i + k) * 3 + 1]; cz += base[(i + k) * 3 + 2];
+      }
+      cx /= 4; cy /= 4; cz /= 4;
+      let gh = 0, win = 9;
+      if (uv1) { gh = uv1.array[(i + 3) * 2]; win = uv1.array[(i + 3) * 2 + 1]; }
+      for (let k = 0; k < 4; k++) {
+        const j = (i + k) * 3;
+        centre[j] = cx; centre[j + 1] = cy; centre[j + 2] = cz;
+        local[j] = base[j] - cx; local[j + 1] = base[j + 1] - cy; local[j + 2] = base[j + 2] - cz;
+        band[(i + k) * 2] = gh; band[(i + k) * 2 + 1] = Math.max(0.6, win);
+      }
+    }
+    petalField = { mesh: o, geo, pos, base, centre, local, band, count: n };
+    o.frustumCulled = false;
+  });
+}
+
+function onModel(gltf) {
+  let tri = 0, meshN = 0;
+  gltf.scene.traverse((o) => { if (o.isMesh) { meshN++; tri += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+  console.log('MODEL OK meshes=' + meshN + ' tris=' + Math.round(tri) + ' anims=' + (gltf.animations || []).length +
+              ' waterMats will follow');
+  garden = gltf.scene;
+  /* lights come from the viewer's rig; drop anything the file carries so the
+     exposure is not stacked twice */
+  const drop = [];
+  garden.traverse((o) => { if (o.isLight) drop.push(o); });
+  drop.forEach((o) => o.parent && o.parent.remove(o));
+  buildGroundGrid(garden);
+  enableShadows(garden);
+  scene.add(garden);
+  collectGlow(garden);
+  buildPetalField(garden);
+
+  /* glTF extras survive as userData on the object that carried them */
+  if (gltf.animations && gltf.animations.length) {
+    mixer = new THREE.AnimationMixer(garden);
+    for (const clip of gltf.animations) {
+      koiClips.push(mixer.clipAction(clip));
+    }
+    koiClips.forEach((a) => a.play());
+  }
+  console.log('READY glow=' + glowLights.length + ' water=' + waterMats.length +
+              ' petals=' + (petalField ? petalField.count / 4 : 0));
+  progress(1, 'ready');
+  const gone = () => $('load').classList.add('gone');
+  if (params.get('nofade') === '1') $('load').style.transition = 'none';
+  setTimeout(gone, params.get('nofade') === '1' ? 0 : 260);
+  if (params.get('view')) {
+    const v = VIEWS[params.get('view')] || VIEWS.hero;
+    camera.position.copy(bl(v.pos));
+    controls.target.copy(bl(v.look));
+    camera.fov = fovFor(v.lens); camera.updateProjectionMatrix();
+    document.querySelectorAll('[data-view]').forEach((x) => x.classList.toggle('on', x.dataset.view === params.get('view')));
+  }
+  if (params.get('night') === '1') { night = true; }
+  if (params.get('orbit') === '1') autoOrbit = true;
+  applyLight(false);
+  tick();
+}
+
+function decodeBase64(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+function start() {
+  if (params.get('night') === '1') { night = true; }
+  console.log('three r' + THREE.REVISION + ' boot');
+  const loader = new THREE.GLTFLoader();
+  const finish = (buf) => {
+    progress(0.72, 'unpacking geometry');
+    setTimeout(() => loader.parse(buf, '', onModel, (e) => fail('The model could not be parsed: ' + e)), 30);
+  };
+  /* The base64 twin of the GLB is 60-odd MB, so it is only pulled in when the
+     fetch fails - which is exactly the case when you double-clicked index.html
+     and the browser refuses to read local files. */
+  const embedded = () => {
+    progress(0.12, 'fetching the embedded model');
+    const sc = document.createElement('script');
+    sc.src = 'garden_data.js';
+    sc.onload = () => {
+      if (typeof window.GARDEN_GLB_B64 !== 'string' || window.GARDEN_GLB_B64.length < 1000) {
+        fail('garden_data.js loaded but holds no model. Regenerate it with ' +
+             '<code>python3 make_glb_js.py</code>.');
+        return;
+      }
+      progress(0.3, 'decoding embedded model');
+      setTimeout(() => {
+        try { finish(decodeBase64(window.GARDEN_GLB_B64)); }
+        catch (e) { fail('Embedded model decode failed: ' + e); }
+      }, 30);
+    };
+    sc.onerror = () => fail('No <code>garden.glb</code> next to this file, and no ' +
+      '<code>garden_data.js</code> to fall back on.<br>Either run ' +
+      '<code>python3 make_glb_js.py</code> to embed the model for offline use, or serve ' +
+      'this folder with <code>python3 -m http.server</code> and reload.');
+    document.head.appendChild(sc);
+    return true;
+  };
+  const wanted = params.get('model');
+  const src = wanted || 'garden.glb';
+  progress(0.02, 'reading ' + src);
+  fetch(src)
+    .then((r) => {
+      if (!r.ok) throw new Error('http ' + r.status);
+      console.log('fetch ok ' + src);
+    const total = Number(r.headers.get('content-length') || 0);
+      let got = 0;
+      const reader = r.body.getReader();
+      const chunks = [];
+      const pump = () => reader.read().then(({ done, value }) => {
+        if (done) {
+          const out = new Uint8Array(got);
+          let off = 0;
+          for (const c of chunks) { out.set(c, off); off += c.length; }
+          finish(out.buffer);
+          return;
+        }
+        got += value.length; chunks.push(value);
+        progress(total ? 0.06 + 0.6 * (got / total) : 0.35,
+                 'streaming garden.glb  ' + (got / 1048576).toFixed(1) + ' MB');
+        return pump();
+      });
+      return pump();
+    })
+    .catch(() => {
+      /* file:// blocks fetch() - fall back to the base64 twin of the GLB */
+      embedded();
+    });
+}
+start();
+
+/* ----------------------------------------------------------- light mode UI */
+const lerp = THREE.MathUtils.lerp;
+let mix = 0;                     // 0 = day, 1 = night
+let mixTarget = 0;
+
+function applyLight(animate = true) {
+  mixTarget = night ? 1 : 0;
+  if (!animate) mix = mixTarget;
+  $('b-day').classList.toggle('on', !night);
+  $('b-night').classList.toggle('on', night);
+  applyLightValues();          // boot straight into night if asked to
+}
+$('b-day').onclick = () => { night = false; applyLight(); };
+$('b-night').onclick = () => { night = true; applyLight(); };
+
+/* The light values have to be written every time mix changes AND once when it
+   settles - skipping the settled frame is how `?night=1` used to boot into a
+   sunlit garden with the Night button lit. */
+function applyLightValues() {
+  const sky = DAY.sky.clone().lerp(NIGHT.sky, mix);
+  const fog = DAY.fog.clone().lerp(NIGHT.fog, mix);
+  scene.background.copy(sky);
+  scene.fog.color.copy(fog);
+  scene.fog.density = lerp(DAY.fogD, NIGHT.fogD, mix);
+  sun.color.copy(DAY.sun.clone().lerp(NIGHT.sun, mix));
+  sun.intensity = lerp(DAY.sunI, NIGHT.sunI, mix);
+  hemi.color.copy(DAY.hemiSky.clone().lerp(NIGHT.hemiSky, mix));
+  hemi.groundColor.copy(DAY.hemiGround.clone().lerp(NIGHT.hemiGround, mix));
+  hemi.intensity = lerp(DAY.hemiI, NIGHT.hemiI, mix);
+  amb.intensity = lerp(DAY.ambI, NIGHT.ambI, mix);
+  renderer.toneMappingExposure = lerp(DAY.exposure, NIGHT.exposure, mix);
+  const gi = lerp(DAY.glow, NIGHT.glow, mix);
+  for (const L of glowLights) L.intensity = gi;
+  for (const m of glowMeshes) {
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mm of mats) {
+      const base = mm.userData.baseEmissiveIntensity == null ? 1 : mm.userData.baseEmissiveIntensity;
+      mm.emissiveIntensity = base * lerp(0.55, 4.2, mix);
+    }
+  }
+}
+
+function stepLight(dt) {
+  if (Math.abs(mix - mixTarget) < 0.0015) {
+    if (mix !== mixTarget) { mix = mixTarget; applyLightValues(); }
+    return;
+  }
+  const k = 1 - Math.pow(0.0025, dt);
+  mix += (mixTarget - mix) * k;
+  applyLightValues();
+}
+
+/* --------------------------------------------------------------- other UI */
+$('b-koi').onclick = (e) => {
+  animOn.koi = !animOn.koi;
+  e.target.classList.toggle('on', animOn.koi);
+  if (mixer) for (const a of koiClips) a.paused = !animOn.koi;
+};
+$('b-petals').onclick = (e) => {
+  animOn.petals = !animOn.petals;
+  e.target.classList.toggle('on', animOn.petals);
+  if (petalField) petalField.mesh.visible = animOn.petals;
+};
+$('b-water').onclick = (e) => {
+  animOn.water = !animOn.water;
+  e.target.classList.toggle('on', animOn.water);
+};
+$('b-shadow').onclick = (e) => {
+  shadowsOn = !shadowsOn;
+  renderer.shadowMap.enabled = shadowsOn;
+  e.target.classList.toggle('on', shadowsOn);
+  scene.traverse((o) => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
+};
+$('b-orbit').onclick = (e) => {
+  autoOrbit = !autoOrbit;
+  e.target.classList.toggle('on', autoOrbit);
+};
+document.querySelectorAll('[data-view]').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('[data-view]').forEach((x) => x.classList.remove('on'));
+    b.classList.add('on');
+    flyTo(b.dataset.view);
+  };
+});
+addEventListener('keydown', (e) => {
+  const keys = { '1': 'hero', '2': 'gate', '3': 'pond', '4': 'bridge', '5': 'zen', '6': 'aerial' };
+  const k = e.key.toLowerCase();
+  if (k === 'n') { night = !night; applyLight(); }
+  else if (k === 'o') $('b-orbit').click();
+  else if (keys[k]) document.querySelector('[data-view="' + keys[k] + '"]').click();
+});
+
+/* camera fly-between */
+let fly = null;
+function flyTo(name) {
+  const v = VIEWS[name];
+  view = name;
+  fly = {
+    t: 0, dur: 1.35,
+    p0: camera.position.clone(),
+    p1: bl(v.pos),
+    l0: controls.target.clone(),
+    l1: bl(v.look),
+    f0: camera.fov, f1: fovFor(v.lens)
+  };
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ------------------------------------------------------------------ frames */
+const _v = new THREE.Vector3();
+let tPrev = 0;
+
+function stepPetals(t, dt) {
+  if (!petalField || !animOn.petals) return;
+  const { pos, centre, local, band, count } = petalField;
+  const arr = pos.array;
+  for (let i = 0; i < count; i += 4) {
+    const c = i * 3;
+    const cx = centre[c], cy = centre[c + 1], cz = centre[c + 2];
+    /* deterministic per-petal seeds, hashed from the authored position */
+    const s1 = Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453;
+    const s2 = Math.sin(cy * 39.3468 + cx * 4.2711) * 24634.6345;
+    const r1 = s1 - Math.floor(s1), r2 = s2 - Math.floor(s2);
+    const ground = groundAt(cx, cz) + 0.15;
+    const win = Math.max(0.8, cy - ground);
+    const speed = 0.24 + r1 * 0.42;
+    const phase = r2 * win;
+    /* fall inside this petal's own band, then wrap back to the top of it */
+    let h = cy - phase - t * speed;
+    h = (h - ground) % win;
+    if (h < 0) h += win;
+    h += ground;
+    const sway = Math.sin(t * (0.62 + r1 * 0.9) + phase) * (0.5 + r2 * 0.85);
+    const sway2 = Math.cos(t * (0.5 + r2 * 0.8) + phase * 1.7) * (0.4 + r1 * 0.7);
+    const a = t * (0.8 + r1 * 2.0) + phase;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    const cb = Math.cos(a * 0.61 + 1.1), sb = Math.sin(a * 0.61 + 1.1);
+    for (let k = 0; k < 4; k++) {
+      const j = c + k * 3;
+      const lx = local[j], ly = local[j + 1], lz = local[j + 2];
+      const x1 = lx * ca - lz * sa, z1 = lx * sa + lz * ca;
+      const y2 = ly * cb - z1 * sb, z2 = ly * sb + z1 * cb;
+      arr[j] = cx + sway + x1;
+      arr[j + 1] = h + y2;
+      arr[j + 2] = cz + sway2 + z2;
+    }
+  }
+  pos.needsUpdate = true;
+}
+
+function stepWater(t) {
+  if (!animOn.water) return;
+  for (const m of waterMats) {
+    const nmap = m.normalMap || m.map;
+    if (!nmap) continue;
+    nmap.wrapS = nmap.wrapT = THREE.RepeatWrapping;
+    if (m.userData.u0 === undefined) m.userData.u0 = nmap.offset.x;
+    nmap.offset.x = m.userData.u0 + t * 0.021;
+    nmap.offset.y = Math.sin(t * 0.13) * 0.03 + t * 0.011;
+  }
+}
+
+let frames = 0;
+function tick() {
+  requestAnimationFrame(tick);
+  frames++;
+  if (frames === 3) console.log('FIRST FRAMES ok, canvas ' + renderer.domElement.width + 'x' + renderer.domElement.height);
+  if (frames === 12) console.log('render loop steady, tris=' + renderer.info.render.triangles +
+                                 ' calls=' + renderer.info.render.calls);
+  const dt = Math.min(clock.getDelta(), 0.06);
+  const t = clock.elapsedTime;
+
+  stepLight(dt);
+  if (mixer && animOn.koi) mixer.update(dt);
+  stepPetals(t, dt);
+  stepWater(t);
+
+  if (fly) {
+    fly.t += dt;
+    const u = Math.min(1, fly.t / fly.dur);
+    const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    camera.position.lerpVectors(fly.p0, fly.p1, e);
+    controls.target.lerpVectors(fly.l0, fly.l1, e);
+    camera.fov = lerp(fly.f0, fly.f1, e);
+    camera.updateProjectionMatrix();
+    if (u >= 1) fly = null;
+  } else if (autoOrbit) {
+    const a = dt * 0.075;
+    const c = controls.target;
+    _v.subVectors(camera.position, c);
+    const cos = Math.cos(a), sin = Math.sin(a);
+    const x = _v.x * cos - _v.z * sin, z = _v.x * sin + _v.z * cos;
+    camera.position.set(c.x + x, camera.position.y, c.z + z);
+  }
+
+  controls.update();
+  clampAboveGround();
+  renderer.render(scene, camera);
+
+  const cl = $('clock');
+  if (cl && ((performance.now() | 0) % 8 === 0)) {
+    cl.textContent = (renderer.info.render.triangles / 1000).toFixed(0) + 'k tris · ' +
+      (mix > 0.5 ? '夜 · night' : '昼 · day');
+  }
+}
+</script>
+</body>
+</html>

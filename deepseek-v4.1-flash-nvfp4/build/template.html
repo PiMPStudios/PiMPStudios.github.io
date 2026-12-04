@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#121814">
+<title>Komorebi — A Japanese Pagoda Garden</title>
+<style>
+:root{
+  --ink:#141a16; --paper:#f2ebdd; --paper-dim:rgba(242,235,221,.62);
+  --vermillion:#b8472f; --moss:#7e8d63; --line:rgba(242,235,221,.16);
+  --glass:rgba(15,21,17,.42); --glass-2:rgba(15,21,17,.62);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1210;color:var(--paper);
+  font-family:"Avenir Next","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+#app{position:fixed;inset:0}
+#app canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:2;
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 46%, rgba(6,10,8,.20) 78%, rgba(4,7,6,.46) 100%),
+    linear-gradient(180deg, rgba(8,12,10,.40) 0%, transparent 20%, transparent 66%, rgba(6,9,7,.58) 100%);
+  mix-blend-mode:multiply;opacity:.9}
+#hud{position:fixed;inset:0;z-index:10;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;
+  transition:opacity .55s ease}
+#hud .topbar{display:flex;justify-content:space-between;align-items:flex-start;padding:26px 30px 0;gap:20px}
+.brand{display:flex;gap:14px;align-items:flex-start;pointer-events:none;text-shadow:0 1px 20px rgba(0,0,0,.45)}
+.seal{width:37px;height:37px;border-radius:50%;background:var(--vermillion);display:grid;place-items:center;
+  box-shadow:0 0 0 1px rgba(255,255,255,.16), 0 6px 22px rgba(0,0,0,.3);margin-top:2px}
+.seal svg{width:21px;height:21px}
+.brand h1{margin:0;font-family:"Hiragino Mincho ProN","Yu Mincho","Times New Roman",serif;font-weight:500;
+  font-size:25px;letter-spacing:.34em;line-height:1;color:#f6efe2}
+.brand .jp{margin:7px 0 0;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:10.5px;letter-spacing:.7em;color:var(--paper-dim)}
+.brand .sub{margin:8px 0 0;font-size:9.5px;letter-spacing:.26em;text-transform:uppercase;color:rgba(242,235,221,.48)}
+.actions{display:flex;align-items:center;gap:8px;pointer-events:auto;background:var(--glass);
+  border:1px solid var(--line);border-radius:999px;padding:6px;backdrop-filter:blur(14px) saturate(1.1);
+  -webkit-backdrop-filter:blur(14px) saturate(1.1);box-shadow:0 10px 38px rgba(0,0,0,.18)}
+.iconbtn{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;position:relative;
+  color:rgba(242,235,221,.82);transition:background .25s,color .25s,transform .25s}
+.iconbtn:hover{background:rgba(242,235,221,.10);color:#fff}
+.iconbtn:active{transform:scale(.94)}
+.iconbtn.active{background:rgba(184,71,47,.30);color:#ffe9d2}
+.iconbtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#btn-night{width:auto;min-width:82px;border-radius:999px;display:inline-flex;gap:8px;padding:0 15px 0 12px;font-size:10.5px;
+  letter-spacing:.18em;text-transform:uppercase}
+#btn-night .label{line-height:1}
+.divider{width:1px;height:19px;background:var(--line);margin:0 3px}
+.bottombar{display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 25px;gap:20px}
+#hint{font-size:10.5px;letter-spacing:.14em;color:rgba(245,238,226,.82);display:flex;align-items:center;gap:10px;
+  transition:opacity 1.2s ease;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+#hint .k{border:1px solid rgba(242,235,221,.22);border-radius:5px;padding:3px 6px;font-size:9px;letter-spacing:.1em;
+  color:rgba(242,235,221,.72);background:rgba(10,15,12,.25)}
+#hint.fade{opacity:.28}
+.credit{font-size:9px;letter-spacing:.3em;text-transform:uppercase;color:rgba(245,238,226,.55);text-align:right;line-height:1.7;text-shadow:0 1px 12px rgba(0,0,0,.55)}
+#walk-hint{position:fixed;left:50%;bottom:33px;transform:translateX(-50%);z-index:12;font-size:10px;letter-spacing:.22em;
+  text-transform:uppercase;color:rgba(242,235,221,.7);background:var(--glass-2);border:1px solid var(--line);
+  border-radius:999px;padding:9px 16px;backdrop-filter:blur(12px);opacity:0;pointer-events:none;transition:opacity .4s}
+body.walking #walk-hint{opacity:1}
+body.walking #hint{opacity:0}
+#crosshair{position:fixed;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%);z-index:12;opacity:0;
+  pointer-events:none;transition:opacity .3s}
+#crosshair:before,#crosshair:after{content:"";position:absolute;background:rgba(255,250,240,.55)}
+#crosshair:before{left:50%;top:2px;width:1px;height:7px;box-shadow:0 13px 0 rgba(255,250,240,.55)}
+#crosshair:after{top:50%;left:2px;height:1px;width:7px;box-shadow:13px 0 0 rgba(255,250,240,.55)}
+body.walking #crosshair{opacity:.75}
+#error{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:200;max-width:440px;padding:20px 24px;
+  background:rgba(26,16,14,.92);border:1px solid rgba(184,71,47,.5);border-radius:14px;color:#f2e8da;font-size:13px;
+  line-height:1.6;display:none}
+.ui-hidden #hud{opacity:0;pointer-events:none}
+.ui-hidden #walk-hint,#ui-hidden #crosshair{opacity:0!important}
+/* loader */
+#loader{position:fixed;inset:0;z-index:100;background:
+  radial-gradient(ellipse at 50% 40%, #1b241c 0%, #101611 55%, #090d0b 100%);
+  display:grid;place-items:center;transition:opacity 1.4s ease;overflow:hidden}
+#loader:before{content:"";position:absolute;inset:0;background:
+  repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px);opacity:.6}
+#loader.done{opacity:0;pointer-events:none}
+.load-inner{text-align:center;position:relative;z-index:2;padding:20px;max-width:560px}
+.enso{width:124px;height:124px;margin:0 auto 27px;position:relative;opacity:.9}
+.enso svg{width:100%;height:100%;overflow:visible}
+.enso .ring{stroke:rgba(242,235,221,.22);stroke-width:1;fill:none;stroke-dasharray:3 7}
+.enso .brush{stroke:rgba(184,71,47,.85);stroke-width:2.2;fill:none;stroke-linecap:round}
+.enso .seal-sm{position:absolute;left:50%;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);
+  border-radius:50%;background:var(--vermillion);display:grid;place-items:center;box-shadow:0 0 24px rgba(184,71,47,.4)}
+.enso .seal-sm svg{width:17px;height:17px}
+#loader h2{margin:0;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-weight:500;font-size:34px;
+  letter-spacing:.36em;padding-left:.36em;color:#f5eee1}
+#loader .jp{margin:12px 0 0;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:11px;letter-spacing:.9em;
+  padding-left:.9em;color:rgba(242,235,221,.45)}
+#loader .rule{width:1px;height:26px;background:linear-gradient(transparent,rgba(184,71,47,.7),transparent);margin:24px auto}
+#loader .barwrap{width:214px;height:1px;background:rgba(242,235,221,.16);margin:0 auto;overflow:hidden}
+#loader-bar{height:100%;width:100%;background:linear-gradient(90deg,var(--vermillion),#e0a06e);
+  transform:scaleX(.05);transform-origin:left;transition:transform .45s ease}
+#loader-status{margin:15px 0 0;font-size:9px;letter-spacing:.32em;text-transform:uppercase;color:rgba(242,235,221,.38);
+  min-height:12px}
+#loader .note{position:absolute;left:0;right:0;bottom:34px;font-size:8.5px;letter-spacing:.35em;text-transform:uppercase;
+  color:rgba(242,235,221,.20);text-align:center}
+@media (max-width:760px){
+  #hud .topbar{padding:18px 16px 0}
+  .bottombar{padding:0 16px 18px}
+  .brand h1{font-size:19px;letter-spacing:.26em}
+  .brand .sub{display:none}
+  .brand .jp{font-size:9px;letter-spacing:.5em}
+  .seal{width:31px;height:31px}
+  .actions{gap:4px;padding:5px}
+  .iconbtn{width:34px;height:34px}
+  #btn-night{min-width:70px;padding:0 11px 0 9px;font-size:9px}
+  #hint{display:none}
+  .credit{display:none}
+  #walk-hint{bottom:22px;font-size:9px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="vignette"></div>
+
+<div id="loader">
+  <div class="load-inner">
+    <div class="enso">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="ring" cx="60" cy="60" r="55"/>
+        <path class="brush" d="M 96 26 C 72 7, 32 15, 19 43 C 6 72, 26 102, 55 105 C 82 108, 103 88, 100 61"/>
+      </svg>
+      <div class="seal-sm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#f7e9d8" stroke-width="1.35" stroke-linecap="round">
+          <path d="M4 20h16M7 16h10M9 16V8h6v8M12 8V4M9 12h6"/>
+        </svg>
+      </div>
+    </div>
+    <h2>KOMOREBI</h2>
+    <p class="jp">五重塔の庭</p>
+    <div class="rule"></div>
+    <div class="barwrap"><div id="loader-bar"></div></div>
+    <p id="loader-status">Preparing the garden</p>
+  </div>
+  <div class="note">A quiet place, rendered in your browser</div>
+</div>
+
+<div id="hud">
+  <div class="topbar">
+    <div class="brand">
+      <div class="seal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#f7e9d8" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9.5 12 4l9 5.5M5.5 9.5v9M18.5 9.5v9M3 19h18M8.5 19v-5h7v5"/>
+        </svg>
+      </div>
+      <div>
+        <h1>KOMOREBI</h1>
+        <p class="jp">木漏れ日</p>
+        <p class="sub">A Japanese Pagoda Garden</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btn-night" class="iconbtn" aria-pressed="false" title="Toggle day / night (N)">
+        <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" style="display:none"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5 8.5 8.5 0 1 0 20.5 14.1Z"/></svg>
+        <span class="label">Day</span>
+      </button>
+      <div class="divider"></div>
+      <button id="btn-walk" class="iconbtn" title="Walk through the garden (W)">
+        <svg viewBox="0 0 24 24"><circle cx="13" cy="4.2" r="1.7"/><path d="M11 8.4 8.6 13l2.8 1.4L10 21M14.8 8.2l1.6 4.2 3 1.2M11.4 14.4l3.4 2.1.8 4.5"/></svg>
+      </button>
+      <button id="btn-reset" class="iconbtn" title="Reset view (R)">
+        <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1.6 6.4M4 4v6h6"/></svg>
+      </button>
+      <button id="btn-fullscreen" class="iconbtn" title="Fullscreen (F)">
+        <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
+      </button>
+      <button id="btn-hide" class="iconbtn" title="Hide interface (H)">
+        <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="bottombar">
+    <div id="hint"><span class="k">Drag</span> orbit <span class="k">Scroll</span> zoom <span class="k">Right-drag</span> pan <span style="opacity:.45">·</span> <span class="k">W</span> walk <span class="k">N</span> night <span class="k">R</span> reset</div>
+    <div class="credit">Five stories · stone &amp; cedar<br>cherry, maple, pine, koi</div>
+  </div>
+</div>
+<div id="walk-hint">WASD to walk &nbsp;·&nbsp; mouse to look &nbsp;·&nbsp; shift to run &nbsp;·&nbsp; esc to leave</div>
+<div id="crosshair"></div>
+<div id="error"></div>
+
+<script id="glb-data" type="text/plain">__GLB_BASE64__</script>
+<script>__VIEWER__</script>
+</body>
+</html>

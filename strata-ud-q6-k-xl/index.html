@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagoda Garden &mdash; interactive viewer</title>
+<style>
+  :root {
+    --ink: #eae4d8;
+    --dim: #9c958a;
+    --line: rgba(234, 228, 216, 0.16);
+    --panel: rgba(16, 17, 20, 0.62);
+    --accent: #d8622f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0c0e; }
+  body {
+    font: 13px/1.45 ui-sans-serif, -apple-system, "SF Pro Text", Segoe UI, Roboto,
+          Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  .bar {
+    position: fixed; z-index: 5; display: flex; gap: 6px; align-items: center;
+    padding: 8px 10px; background: var(--panel); border: 1px solid var(--line);
+    backdrop-filter: blur(14px) saturate(140%); border-radius: 11px;
+  }
+  #top { top: 12px; left: 12px; right: 12px; flex-wrap: wrap; }
+  #top .spacer { flex: 1 1 auto; }
+  button {
+    font: inherit; color: var(--ink); background: rgba(255,255,255,0.06);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px;
+    cursor: pointer; letter-spacing: 0.02em;
+  }
+  button:hover { background: rgba(255,255,255,0.13); }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .sep { width: 1px; height: 20px; background: var(--line); margin: 0 3px; }
+  .title { font-weight: 600; letter-spacing: 0.04em; margin-right: 4px; }
+  .title small { display: block; font-weight: 400; color: var(--dim);
+                 font-size: 10.5px; letter-spacing: 0.06em; }
+  #presets { display: flex; gap: 6px; flex-wrap: wrap; }
+  #presets button { text-transform: capitalize; }
+
+  #hud {
+    position: fixed; z-index: 5; left: 12px; bottom: 12px; display: flex;
+    gap: 10px; align-items: baseline; padding: 6px 10px; font-size: 11.5px;
+    color: var(--dim); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 9px; backdrop-filter: blur(14px);
+  }
+  #hud b { color: var(--ink); font-weight: 500; }
+
+  #help {
+    position: fixed; z-index: 6; right: 12px; bottom: 12px; max-width: 330px;
+    padding: 12px 14px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 11px; backdrop-filter: blur(14px); display: none;
+  }
+  body.help #help { display: block; }
+  #help h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.06em;
+             text-transform: uppercase; color: var(--dim); }
+  #help dl { display: grid; grid-template-columns: 92px 1fr; gap: 3px 10px;
+             margin: 0; font-size: 12px; }
+  #help dt { color: #cbc4b6; font-variant-numeric: tabular-nums; }
+  #help dd { margin: 0; color: var(--dim); }
+
+  #loading {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; text-align: center;
+    background: radial-gradient(120% 100% at 50% 20%, #1b2129 0%, #0b0c0e 70%);
+    transition: opacity 0.6s ease;
+  }
+  #loading.gone { opacity: 0; pointer-events: none; }
+  #loading h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.12em;
+                text-transform: uppercase; }
+  #loading p { margin: 0; color: var(--dim); max-width: 460px; }
+  #track { width: min(420px, 72vw); height: 3px; background: rgba(255,255,255,0.13);
+           border-radius: 2px; overflow: hidden; }
+  #bar { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s; }
+  #fallback { display: none; margin-top: 6px; color: var(--dim); font-size: 12px; }
+  #fallback code { color: #cbc4b6; background: rgba(255,255,255,0.07);
+                   padding: 1px 5px; border-radius: 4px; }
+  #note {
+    display: none; position: fixed; z-index: 7; left: 50%; transform: translateX(-50%);
+    bottom: 56px; padding: 8px 12px; background: var(--panel); color: var(--dim);
+    border: 1px solid var(--line); border-radius: 9px; font-size: 12px;
+  }
+  body.walking #stage { cursor: grab; }
+</style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <div class="bar" id="top">
+    <span class="title">Pagoda Garden<small>five-storey garden &middot; procedural</small></span>
+    <span class="sep"></span>
+    <nav id="presets"></nav>
+    <span class="spacer"></span>
+    <button id="walk" title="Toggle orbit / first-person (V)">Orbiting</button>
+    <button id="mood" title="Toggle day / night (N)">Day</button>
+    <button id="reset" title="Reset view (R)">Reset</button>
+    <button id="full" title="Fullscreen (F)">Fullscreen</button>
+    <button onclick="document.body.classList.toggle('help')">Help</button>
+  </div>
+
+  <div id="hud">
+    <span><b id="fps">&ndash;</b></span>
+    <span id="stats">&ndash;</span>
+  </div>
+
+  <div id="help">
+    <h4>Controls</h4>
+    <dl>
+      <dt>drag</dt><dd>orbit the garden</dd>
+      <dt>scroll</dt><dd>zoom &middot; in walk mode, rise / sink</dd>
+      <dt>right-drag</dt><dd>pan</dd>
+      <dt>1 &ndash; 7</dt><dd>jump to a composed view</dd>
+      <dt>V</dt><dd>walk mode, then WASD + drag to look, Shift to run</dd>
+      <dt>N</dt><dd>nightfall (lanterns light)</dd>
+      <dt>R / F / H</dt><dd>reset &middot; fullscreen &middot; this panel</dd>
+    </dl>
+  </div>
+
+  <div id="note"></div>
+
+  <div id="loading">
+    <h1>Pagoda Garden</h1>
+    <p id="loadtext">Building the scene &mdash; 860k triangles, 79 procedural textures.</p>
+    <div id="track"><div id="bar"></div></div>
+    <div id="fallback">
+      Browsers will not read <code>garden.glb</code> straight off the
+      filesystem. <b>Double-click <code>start.command</code></b> in this folder,
+      or run <code>python3 -m http.server 8765</code> here and visit
+      <code>http://localhost:8765</code>.<br><br>
+      No terminal? Pick the file yourself and it loads the same way:
+      <input id="pick" type="file" accept=".glb,.gltf">
+    </div>
+  </div>
+
+  <script src="viewer.bundle.js"></script>
+</body>
+</html>

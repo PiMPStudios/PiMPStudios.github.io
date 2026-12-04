@@ -1,0 +1,10 @@
+import base64, os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+tpl = open('build/template.html', encoding='utf-8').read()
+js = open('build/viewer.bundle.js', encoding='utf-8').read()
+glb = open('garden.glb', 'rb').read()
+b64 = base64.b64encode(glb).decode('ascii')
+out = tpl.replace('__GLB_BASE64__', b64).replace('__VIEWER__', js)
+open('index.html', 'w', encoding='utf-8').write(out)
+print('index.html MB', round(os.path.getsize('index.html')/1e6, 2))
